@@ -1,0 +1,18 @@
+{
+  "provider": "vosk",
+  "model_path": "models/vosk-model-small-en-us-0.15",
+  "language": "en-US",
+  "microphone": "",
+  "sample_rate": 16000,
+  "whisper": {
+    "model_path": "models/ggml-base.en.bin",
+    "language": "en"
+  },
+  "cloud": {
+    "google": { "project_id": "", "credentials_file": "" },
+    "aws": { "region": "" },
+    "oracle": { "region": "", "compartment_id": "" }
+  },
+  "hotkey": "CTRL+ALT+D",
+  "config_file": "config.json"
+}
