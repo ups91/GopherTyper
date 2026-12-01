@@ -3,12 +3,16 @@
   "language": "en-US",
   "microphone": "",
   "sample_rate": 16000,
+  "typewriter": "active",
   "vosk": {
     "model_path": "models/vosk-model-small-en-us-0.15"
   },
   "whisper": {
     "model_path": "models/ggml-base.en.bin",
     "language": "en"
+  },
+  "parakeet": {
+    "model_dir": "models/parakeet-tdt-0.6b-v2-int8"
   },
   "cloud": {
     "google": { "project_id": "", "credentials_file": "" },

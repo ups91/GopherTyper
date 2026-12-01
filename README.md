@@ -13,7 +13,7 @@ model files. Positive build tags select which optional components to compile.
 Микрофон -> AudioSource -> Processor[] -> PCM signed 16-bit, mono, 16 kHz
                                       -> SpeechProviderManager
                                       -> PartialResult / FinalResult
-                                      -> callbacks / Windows SendInput
+                                      -> callbacks / Typewriter
 ```
 
 - `internal/audio`: `AudioSource`, обработчики, downmix/resampling/PCM16 и
@@ -22,11 +22,13 @@ model files. Positive build tags select which optional components to compile.
   прежний recognizer при переключении. Vosk использует API
   `AcceptWaveform`/`PartialResult`/`Result`; Whisper один раз загружает модель
   через API whisper.cpp и передаёт ей PCM-фрагменты напрямую в памяти.
-  Распознавание выполняется окнами, а не токеновым streaming.
+  Parakeet TDT использует sherpa-onnx и offline-модель, выдавая финальные
+  сегменты после паузы; промежуточного токенового streaming у него нет.
 - `internal/recognizer/cloud`: типы настроек для Google, AWS и Oracle. SDK
   адаптеры пока не реализованы; их конструкторы возвращают понятную ошибку.
-- `internal/input`: доставка финального текста через Windows `SendInputTyper` и
-  глобальная горячая клавиша на отдельном Win32 message thread.
+- `internal/typewriter`: отдельный интерфейс вывода финального текста; доступны
+  явная заглушка `discard`, вывод в `stdout` и печать в активное окно.
+- `internal/input`: глобальная горячая клавиша на отдельном Win32 message thread.
 - `internal/tray`: системный трей, переключение распознавания/провайдера,
   настройки и выход.
 - `internal/config`: JSONC-конфигурация, переменные `GOPHERTYPER_*` и флаги командной строки.
@@ -38,6 +40,10 @@ model files. Positive build tags select which optional components to compile.
 `--create-default-config` — чтобы создать шаблон, `--help` — чтобы показать
 параметры, а `--nodaemon` — чтобы сразу запустить диктовку в foreground-режиме без трея.
 Переменные окружения имеют префикс `GOPHERTYPER_`, например `GOPHERTYPER_PROVIDER`.
+Поле `typewriter` выбирает вывод финального текста: `active` печатает в активное
+окно, `stdout` выводит строку в стандартный вывод, а `discard` явно отбрасывает
+результат. Для Linux/X11 режим `active` требует установленный `xdotool`; Wayland
+не поддерживается напрямую.
 Обычная команда
 `make build` передаёт все native-теги по умолчанию. Список `BUILD_TAGS` можно
 переопределить, чтобы выбрать только нужные части:
@@ -47,14 +53,16 @@ model files. Positive build tags select which optional components to compile.
 | `malgo` | Захват аудио через malgo |
 | `vosk` | Нативный распознаватель Vosk |
 | `whisper` | Нативный распознаватель whisper.cpp |
+| `parakeet` | Parakeet TDT через sherpa-onnx |
 | `hotkey` | Глобальная горячая клавиша Windows |
-| `typer` | Ввод текста в активное Windows-окно |
+| `typer` | Ввод текста в активное окно: Windows `SendInput` или Linux `xdotool` |
 
 Например, `make build BUILD_TAGS=malgo,vosk` собирает захват аудио и Vosk,
-без Whisper, горячей клавиши и ввода текста. Чтобы собрать все компоненты,
-кроме Whisper, передайте `BUILD_TAGS=malgo,vosk,hotkey,typer`. Теги выбирают
+без Whisper, Parakeet, горячей клавиши и ввода текста. Чтобы собрать все компоненты,
+кроме Whisper, передайте `BUILD_TAGS=malgo,vosk,parakeet,hotkey,typer`. Теги выбирают
 код компонентов, а не только переключают их в конфигурации. Полная сборка
-требует CGO, C/C++ toolchain, Vosk SDK и whisper.cpp; `make build`
+требует CGO, C/C++ toolchain, Vosk SDK, whisper.cpp и sherpa-onnx runtime;
+`make build`
 автоматически готовит Windows-зависимости. Без CGO нативные аудиомодули и
 распознаватели используют заглушки.
 
@@ -131,13 +139,20 @@ GCC поставляется отдельно от проекта; нужен п
 ## English
 
 GopherTyper is a Windows desktop dictation application. `make build` includes
-native audio capture, Vosk, Whisper, Windows text injection, and the global
-hotkey by default. `BUILD_TAGS=malgo,vosk` selects only audio capture and Vosk;
+native audio capture, Vosk, Whisper, Parakeet TDT, active-window typing, and
+the global hotkey by default. `BUILD_TAGS=malgo,vosk` selects only audio capture and Vosk;
 to build everything except Whisper, select
-`BUILD_TAGS=malgo,vosk,hotkey,typer`. Tags are affirmative-only: a component
+`BUILD_TAGS=malgo,vosk,parakeet,hotkey,typer`. Tags are affirmative-only: a component
 is compiled only when its tag is listed.
 Whisper links the native whisper.cpp library and loads its model once into
-memory. Google Speech-to-Text, AWS Transcribe, and Oracle configuration types
+memory. Parakeet TDT uses sherpa-onnx's official CGO binding and the offline
+English `nemo/parakeet-tdt-0.6b-v2` model; place its ONNX encoder, decoder,
+joiner, and `tokens.txt` in the configured `parakeet.model_dir`. Since this is
+an offline model, it emits final results after a pause (not token-level
+partials). Download the sherpa-onnx int8 model package from
+[Hugging Face](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2).
+The Windows build packages sherpa-onnx runtime DLLs when the `parakeet` tag is
+enabled. Google Speech-to-Text, AWS Transcribe, and Oracle configuration types
 are present, but their SDK adapters are not implemented.
 
 The audio pipeline converts interleaved float samples to signed 16-bit
@@ -145,9 +160,12 @@ little-endian mono PCM at 16 kHz. Recognizers consume PCM chunks and emit
 partial/final events asynchronously. Vosk provides streaming partial results.
 Whisper converts incoming PCM16 windows to float samples in memory, passes them
 to the loaded model, and emits each recognized segment as both a provisional
-and a final event; it is not token-level streaming. Final
-events are delivered through Windows `SendInputTyper` to the foreground
-application. A Windows global hotkey can toggle dictation from any application.
+and a final event; it is not token-level streaming. Parakeet TDT uses sherpa-onnx
+with the offline English Parakeet TDT model and emits final results after about
+600 ms of silence, splitting uninterrupted input at 20 seconds. Final events
+are delivered through the selected typewriter to the foreground application.
+Windows uses Unicode `SendInput`; Linux uses `xdotool` on X11. A Windows global
+hotkey can toggle dictation from any application.
 
 Configuration precedence is defaults, `settings.conf`, environment variables,
 then command-line flags. The file uses JSON with `//` and `/* ... */` comments;
@@ -155,7 +173,10 @@ see [settings.example.conf](settings.example.conf). The default file is read fro
 the current working directory. Use `--config PATH` to select another file,
 `--create-default-config` to write a documented template, `--help` to list options,
 and `--nodaemon` to start dictation immediately in foreground mode without the tray.
-Environment variables use the `GOPHERTYPER_` prefix, for example `GOPHERTYPER_PROVIDER`.
+The `typewriter` setting selects `active` (focused window), `stdout`, or explicit
+no-op `discard`. On Linux, active-window typing uses `xdotool` and requires an
+X11 session; Wayland is not directly supported. Environment variables use the
+`GOPHERTYPER_` prefix, for example `GOPHERTYPER_TYPEWRITER=stdout`.
 Run
 `make test` for portable tests. Docker builds and tests core code only; it
 cannot host the interactive tray, access the host microphone, or inject text

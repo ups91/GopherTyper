@@ -39,13 +39,26 @@ func TestRecognizePassesPCMWindowsToOneLoadedModel(t *testing.T) {
 	pcm <- []byte{0xff}
 	close(pcm)
 
-	events, errs := r.Recognize(context.Background(), pcm)
+	session, err := r.Start(context.Background(), recognizer.RecognitionConfig{
+		Format: recognizer.AudioFormat{
+			Encoding:   recognizer.EncodingPCM16LE,
+			SampleRate: 16000,
+			Channels:   1,
+		},
+		EnablePartials: true,
+	}, pcm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
 	var results []recognizer.Event
-	for event := range events {
+	for event := range session.Events() {
 		results = append(results, event)
 	}
-	if err := <-errs; err != nil {
-		t.Fatal(err)
+	for err := range session.Errors() {
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	engine.mu.Lock()

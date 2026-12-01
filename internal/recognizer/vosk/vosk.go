@@ -28,6 +28,20 @@ type Recognizer struct {
 	closed bool
 }
 
+type session struct {
+	events chan recognizer.Event
+	errors chan error
+	cancel context.CancelFunc
+	once   sync.Once
+}
+
+func (s *session) Events() <-chan recognizer.Event { return s.events }
+func (s *session) Errors() <-chan error            { return s.errors }
+func (s *session) Close() error {
+	s.once.Do(s.cancel)
+	return nil
+}
+
 // New создаёт распознаватель Vosk, проверяя наличие и корректность пути к модели,
 // а также инициализируя нативную библиотеку и распознаватель.
 func New(cfg Config) (*Recognizer, error) {
@@ -56,23 +70,55 @@ func New(cfg Config) (*Recognizer, error) {
 	return &Recognizer{model: model, rec: rec}, nil
 }
 
-// Recognize запускает фоновую горутину, которая принимает PCM-чанки, обрабатывает их
-// через Vosk и возвращает каналы событий и ошибок.
-func (r *Recognizer) Recognize(ctx context.Context, pcm <-chan []byte) (<-chan recognizer.Event, <-chan error) {
+// Metadata возвращает описание локального streaming-провайдера Vosk.
+func (*Recognizer) Metadata() recognizer.ProviderMetadata {
+	return recognizer.ProviderMetadata{
+		ID: "vosk", Name: "Vosk", Description: "Local streaming speech recognition",
+		Streaming: true, Offline: true,
+	}
+}
+
+// Capabilities описывает поддерживаемый PCM формат и возможности результатов Vosk.
+func (*Recognizer) Capabilities() recognizer.Capabilities {
+	return recognizer.Capabilities{
+		Formats: []recognizer.AudioFormat{{
+			Encoding: recognizer.EncodingPCM16LE, SampleRate: 16000, Channels: 1,
+		}},
+		PartialResults: true, ContinuousInput: true, EndOfUtterance: true,
+	}
+}
+
+// Start запускает отдельную сессию распознавания с заданным форматом и языком.
+func (r *Recognizer) Start(ctx context.Context, cfg recognizer.RecognitionConfig, pcm <-chan []byte) (recognizer.Session, error) {
+	if cfg.Format.Encoding != 0 && cfg.Format.Encoding != recognizer.EncodingPCM16LE {
+		return nil, fmt.Errorf("unsupported Vosk audio encoding: %d", cfg.Format.Encoding)
+	}
+	if cfg.Format.SampleRate != 0 && cfg.Format.SampleRate != 16000 {
+		return nil, fmt.Errorf("unsupported Vosk sample rate: %d", cfg.Format.SampleRate)
+	}
+	if cfg.Format.Channels != 0 && cfg.Format.Channels != 1 {
+		return nil, fmt.Errorf("unsupported Vosk channel count: %d", cfg.Format.Channels)
+	}
 	events, errs := make(chan recognizer.Event), make(chan error, 1)
+	child, cancel := context.WithCancel(ctx)
+	s := &session{events: events, errors: errs, cancel: cancel}
 	go func() {
 		defer close(events)
 		defer close(errs)
+		sequence := uint64(0)
 		for {
 			select {
-			case <-ctx.Done():
+			case <-child.Done():
 				return
 			case chunk, ok := <-pcm:
 				if !ok {
 					r.mu.Lock()
 					text := parseText(r.rec.FinalResult())
 					r.mu.Unlock()
-					sendEvent(ctx, events, recognizer.Event{Kind: recognizer.FinalResult, Text: text})
+					sendEvent(child, events, recognizer.Event{
+						Kind: recognizer.FinalResult, Text: text, Sequence: sequence,
+						UtteranceID: 1,
+					})
 					return
 				}
 				r.mu.Lock()
@@ -85,13 +131,18 @@ func (r *Recognizer) Recognize(ctx context.Context, pcm <-chan []byte) (<-chan r
 					text = parseText(r.rec.PartialResult())
 				}
 				r.mu.Unlock()
-				if text != "" && !sendEvent(ctx, events, recognizer.Event{Kind: kind, Text: text}) {
+				if text != "" {
+					sequence++
+				}
+				if text != "" && !sendEvent(child, events, recognizer.Event{
+					Kind: kind, Text: text, Sequence: sequence, UtteranceID: 1,
+				}) {
 					return
 				}
 			}
 		}
 	}()
-	return events, errs
+	return s, nil
 }
 
 // Close освобождает ресурсы модели и распознавателя Vosk.

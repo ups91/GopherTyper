@@ -3,7 +3,7 @@ APP := gophertyper
 # Set the Vosk language models downloaded by download-models; override for CI jobs.
 MODEL_LANGUAGES ?= en-US ru-RU uk-UA es-ES
 # Native components included in the default full build; override to select components.
-BUILD_TAGS ?= malgo,vosk,whisper,hotkey,typer
+BUILD_TAGS ?= malgo,vosk,whisper,parakeet,hotkey,typer
 
 # Run recipes with Bash so shell syntax and strict error handling work consistently.
 SHELL := bash
@@ -227,6 +227,16 @@ build-windows-vosk: setup-windows
 	fi
 	if [[ ",$(BUILD_TAGS)," == *,whisper,* ]]; then
 		cp -f models/ggml-base.en.bin dist/models/ggml-base.en.bin
+	fi
+	if [[ ",$(BUILD_TAGS)," == *,parakeet,* ]]; then
+		sherpa_module=$$(go list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-windows/v2)
+		# Go prints native Windows paths; convert them for Git Bash/MSYS file utilities.
+		if [[ "$$sherpa_module" == [A-Za-z]:\\* ]]; then
+			drive=$$(printf '%s' "$${sherpa_module:0:1}" | tr '[:upper:]' '[:lower:]')
+			sherpa_module="/$$drive/$${sherpa_module:3}"
+			sherpa_module=$${sherpa_module//\\//}
+		fi
+		cp -f "$$sherpa_module"/lib/x86_64-pc-windows-gnu/*.dll dist/
 	fi
 	# Include the configuration with in-process Whisper settings.
 	cp -f settings.example.conf dist/settings.conf

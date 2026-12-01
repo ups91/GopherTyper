@@ -40,6 +40,7 @@ func (t *Tray) onReady() {
 	providers := systray.AddMenuItem("Провайдер распознавания", "Выбрать движок")
 	vosk := providers.AddSubMenuItem("Vosk", "Локальный потоковый движок")
 	whisper := providers.AddSubMenuItem("Whisper", "Распознавание окнами")
+	parakeet := providers.AddSubMenuItem("Parakeet TDT", "Локальная офлайн-модель; результаты по паузам")
 	google := providers.AddSubMenuItem("Google Cloud", "Каркас облачного провайдера")
 	aws := providers.AddSubMenuItem("AWS Transcribe", "Каркас облачного провайдера")
 	oracle := providers.AddSubMenuItem("Oracle Cloud", "Каркас облачного провайдера")
@@ -56,6 +57,8 @@ func (t *Tray) onReady() {
 				t.provider("vosk")
 			case <-whisper.ClickedCh:
 				t.provider("whisper")
+			case <-parakeet.ClickedCh:
+				t.provider("parakeet")
 			case <-google.ClickedCh:
 				t.provider("google")
 			case <-aws.ClickedCh:

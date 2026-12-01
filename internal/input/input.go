@@ -5,13 +5,8 @@ import (
 	"errors"
 
 	"github.com/ups91/GopherTyper/internal/recognizer"
+	"github.com/ups91/GopherTyper/internal/typewriter"
 )
-
-// TextTyper — интерфейс вводит произнесённый текст в целевую систему.
-type TextTyper interface {
-	// TypeText вводит текст в целевое окно или возвращает ошибку платформенного адаптера.
-	TypeText(context.Context, string) error
-}
 
 // Hotkey — интерфейс регистрирует и обслуживает глобальную горячую клавишу.
 type Hotkey interface {
@@ -25,18 +20,18 @@ type Hotkey interface {
 var ErrInputUnavailable = errors.New("input adapter unavailable on this platform")
 
 // TextCallbacks — набор колбэков распознавания и компонент, через который
-// финализированный текст отправляется в систему ввода.
+// финализированный текст отправляется выбранному typewriter.
 type TextCallbacks struct {
 	// OnPartialText получает изменяемый промежуточный текст для показа в интерфейсе.
 	OnPartialText func(string)
 	// OnFinalText получает окончательный текст распознанного сегмента.
 	OnFinalText func(string)
-	// Typer вводит только финальный текст, если адаптер задан.
-	Typer TextTyper
+	// Typewriter получает только финальный текст, если реализация задана.
+	Typewriter typewriter.Typewriter
 }
 
 // Dispatch — запускает фоновую горутину, которая из потока событий распознавателя
-// получает частичные и финальные результаты, вызывает колбэки и отправляет текст через Typer.
+// получает частичные и финальные результаты, вызывает колбэки и передаёт финальный текст.
 func (c TextCallbacks) Dispatch(ctx context.Context, events <-chan recognizer.Event) <-chan error {
 	errs := make(chan error, 1)
 	go func() {
@@ -58,8 +53,8 @@ func (c TextCallbacks) Dispatch(ctx context.Context, events <-chan recognizer.Ev
 					if c.OnFinalText != nil {
 						c.OnFinalText(event.Text)
 					}
-					if c.Typer != nil {
-						if err := c.Typer.TypeText(ctx, event.Text); err != nil {
+					if c.Typewriter != nil {
+						if err := c.Typewriter.TypeText(ctx, event.Text); err != nil {
 							select {
 							case errs <- err:
 							case <-ctx.Done():

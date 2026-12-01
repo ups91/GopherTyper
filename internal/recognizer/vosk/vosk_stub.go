@@ -21,13 +21,17 @@ func New(Config) (*Recognizer, error) {
 	return nil, recognizer.ErrProviderUnavailable
 }
 
-// Recognize returns closed channels because the backend is disabled in this build.
-func (*Recognizer) Recognize(context.Context, <-chan []byte) (<-chan recognizer.Event, <-chan error) {
-	events := make(chan recognizer.Event)
-	errs := make(chan error)
-	close(events)
-	close(errs)
-	return events, errs
+// Metadata describes the unavailable compatibility provider.
+func (*Recognizer) Metadata() recognizer.ProviderMetadata {
+	return recognizer.ProviderMetadata{ID: "vosk", Name: "Vosk", Offline: true}
+}
+
+// Capabilities reports no usable native capabilities while Vosk is disabled.
+func (*Recognizer) Capabilities() recognizer.Capabilities { return recognizer.Capabilities{} }
+
+// Start reports that Vosk cannot be started in this build.
+func (*Recognizer) Start(context.Context, recognizer.RecognitionConfig, <-chan []byte) (recognizer.Session, error) {
+	return nil, recognizer.ErrProviderUnavailable
 }
 
 // Close ничего не делает в стаб-реализации.

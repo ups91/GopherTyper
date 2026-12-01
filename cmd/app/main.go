@@ -15,9 +15,11 @@ import (
 	"github.com/ups91/GopherTyper/internal/input"
 	"github.com/ups91/GopherTyper/internal/recognizer"
 	"github.com/ups91/GopherTyper/internal/recognizer/cloud"
+	"github.com/ups91/GopherTyper/internal/recognizer/parakeet"
 	"github.com/ups91/GopherTyper/internal/recognizer/vosk"
 	"github.com/ups91/GopherTyper/internal/recognizer/whisper"
 	"github.com/ups91/GopherTyper/internal/tray"
+	"github.com/ups91/GopherTyper/internal/typewriter"
 )
 
 type application struct {
@@ -108,7 +110,7 @@ func main() {
 }
 
 // newApplication — собирает объект приложения и фабрики всех поддерживаемых
-// провайдеров распознавания (vosk, whisper, google, aws, oracle) на базе конфигурации.
+// провайдеров распознавания на базе конфигурации.
 func newApplication(parent context.Context, cfg config.Config) *application {
 	a := &application{cfg: cfg, ctx: parent}
 	a.manager = recognizer.NewManager(map[string]recognizer.Factory{
@@ -121,6 +123,11 @@ func newApplication(parent context.Context, cfg config.Config) *application {
 				language = cfg.Language
 			}
 			return whisper.New(whisper.Config{ModelPath: cfg.Whisper.ModelPath, Language: language})
+		},
+		"parakeet": func() (recognizer.SpeechRecognizer, error) {
+			return parakeet.New(parakeet.Config{
+				ModelDir: cfg.Parakeet.ModelDir, Language: cfg.Language,
+			})
 		},
 		"google": func() (recognizer.SpeechRecognizer, error) {
 			return cloud.NewGoogle(cloud.GoogleConfig{ProjectID: cfg.Cloud.Google.ProjectID, CredentialsFile: cfg.Cloud.Google.CredentialsFile, Language: cfg.Language})
@@ -149,6 +156,10 @@ func (a *application) Toggle() error {
 // startLocked — запускает захват с микрофона, переключает провайдера распознавания
 // и поднимает фоновые горутины обработки аудио и сбора ошибок (вызывать под мьютексом).
 func (a *application) startLocked() error {
+	output, err := typewriter.New(a.cfg.Typewriter)
+	if err != nil {
+		return fmt.Errorf("configure typewriter: %w", err)
+	}
 	source, err := audio.NewMalgoSource(a.cfg.Microphone, a.cfg.SampleRate, 1)
 	if err != nil {
 		return fmt.Errorf("start microphone: %w", err)
@@ -170,7 +181,7 @@ func (a *application) startLocked() error {
 	callbacks := input.TextCallbacks{
 		OnPartialText: func(text string) { log.Printf("partial: %s", text) },
 		OnFinalText:   func(text string) { log.Printf("final: %s", text) },
-		Typer:         input.SendInputTyper{},
+		Typewriter:    output,
 	}
 	dispatchErrors := callbacks.Dispatch(runCtx, events)
 	a.enabled = true

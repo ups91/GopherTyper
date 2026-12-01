@@ -8,9 +8,28 @@ import (
 
 type fakeRecognizer struct{ closed bool }
 
-// Recognize реализует интерфейс SpeechRecognizer для fake-реконгнизера, возвращая пустые каналы.
-func (*fakeRecognizer) Recognize(context.Context, <-chan []byte) (<-chan Event, <-chan error) {
-	return make(chan Event), make(chan error)
+type fakeSession struct{}
+
+func (*fakeSession) Events() <-chan Event {
+	c := make(chan Event)
+	close(c)
+	return c
+}
+func (*fakeSession) Errors() <-chan error {
+	c := make(chan error)
+	close(c)
+	return c
+}
+func (*fakeSession) Close() error { return nil }
+
+func (*fakeRecognizer) Metadata() ProviderMetadata {
+	return ProviderMetadata{ID: "fake", Name: "Fake", Offline: true}
+}
+func (*fakeRecognizer) Capabilities() Capabilities {
+	return Capabilities{Formats: []AudioFormat{{Encoding: EncodingPCM16LE, SampleRate: 16000, Channels: 1}}}
+}
+func (*fakeRecognizer) Start(context.Context, RecognitionConfig, <-chan []byte) (Session, error) {
+	return &fakeSession{}, nil
 }
 
 // Close реализует интерфейс SpeechRecognizer, помечая fake-реконгнизатор как закрытый.

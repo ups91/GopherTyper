@@ -1,6 +1,6 @@
 //go:build windows && typer
 
-package input
+package typewriter
 
 import (
 	"context"
@@ -23,6 +23,7 @@ type keyboardInput struct {
 	Time       uint32
 	ExtraInfo  uintptr
 }
+
 type inputRecord struct {
 	Type uint32
 	Ki   keyboardInput
@@ -31,12 +32,13 @@ type inputRecord struct {
 
 var sendInputProc = syscall.NewLazyDLL("user32.dll").NewProc("SendInput")
 
-// SendInputTyper отправляет Unicode-клавиатурные события в активное окно Windows.
-type SendInputTyper struct{}
+// ActiveWindow sends Unicode keyboard events to the focused Windows window.
+type ActiveWindow struct{}
 
-// TypeText отправляет Unicode-клавиатурные события через Win32 SendInput;
-// процесс должен иметь право взаимодействовать с активным рабочим столом.
-func (SendInputTyper) TypeText(ctx context.Context, text string) error {
+func newActive() (Typewriter, error) { return ActiveWindow{}, nil }
+
+// TypeText sends Unicode keyboard events through Win32 SendInput.
+func (ActiveWindow) TypeText(ctx context.Context, text string) error {
 	for _, unit := range utf16.Encode([]rune(text)) {
 		if err := ctx.Err(); err != nil {
 			return err

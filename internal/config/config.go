@@ -17,7 +17,7 @@ const DefaultFileName = "settings.conf"
 // Config contains the application's persisted settings and command-line actions.
 // Settings are merged in this order: defaults, file, environment, then CLI flags.
 type Config struct {
-	Provider string `json:"provider"` // Provider выбирает движок распознавания: vosk, whisper, google, aws или oracle.
+	Provider string `json:"provider"` // Provider выбирает движок распознавания.
 
 	Language string `json:"language"` // Language задаёт основной язык распознавания в формате, который понимает выбранный движок.
 
@@ -25,14 +25,17 @@ type Config struct {
 
 	SampleRate int `json:"sample_rate"` // SampleRate задаёт частоту захвата звука в герцах.
 
-	Vosk                VoskConfig    `json:"vosk"`
-	Whisper             WhisperConfig `json:"whisper"`
-	Cloud               CloudConfig   `json:"cloud"`
-	Hotkey              string        `json:"hotkey"`
-	ConfigFile          string        `json:"-"`
-	Help                bool          `json:"-"`
-	CreateDefaultConfig bool          `json:"-"`
-	NoDaemon            bool          `json:"-"`
+	Typewriter string `json:"typewriter"` // Typewriter выбирает active, stdout или discard.
+
+	Vosk                VoskConfig     `json:"vosk"`
+	Whisper             WhisperConfig  `json:"whisper"`
+	Parakeet            ParakeetConfig `json:"parakeet"`
+	Cloud               CloudConfig    `json:"cloud"`
+	Hotkey              string         `json:"hotkey"`
+	ConfigFile          string         `json:"-"`
+	Help                bool           `json:"-"`
+	CreateDefaultConfig bool           `json:"-"`
+	NoDaemon            bool           `json:"-"`
 }
 
 // VoskConfig contains the Vosk model directory.
@@ -44,6 +47,11 @@ type VoskConfig struct {
 type WhisperConfig struct {
 	ModelPath string `json:"model_path"`
 	Language  string `json:"language"`
+}
+
+// ParakeetConfig contains the directory holding sherpa-onnx TDT model files.
+type ParakeetConfig struct {
+	ModelDir string `json:"model_dir"`
 }
 
 // CloudConfig groups settings for cloud speech-recognition providers.
@@ -74,7 +82,7 @@ type OracleConfig struct {
 func Defaults() Config {
 	return Config{
 		Provider: "vosk", Language: "en-US", SampleRate: 16000,
-		Hotkey: "CTRL+ALT+D", ConfigFile: DefaultFileName,
+		Typewriter: "active", Hotkey: "CTRL+ALT+D", ConfigFile: DefaultFileName,
 	}
 }
 
@@ -92,19 +100,21 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	flags.BoolVar(help, "h", false, "show this help and exit")
 	createConfig := flags.Bool("create-default-config", false, "create a commented default settings.conf and exit")
 	noDaemon := flags.Bool("nodaemon", false, "run in the foreground")
-	provider := flags.String("provider", "", "speech provider: vosk, whisper, google, aws, oracle")
+	provider := flags.String("provider", "", "speech provider: vosk, whisper, parakeet, google, aws, oracle")
 	model := flags.String("model", "", "Vosk model directory")
 	language := flags.String("language", "", "recognition language")
 	mic := flags.String("microphone", "", "audio input device name")
 	rate := flags.Int("sample-rate", 0, "capture sample rate")
 	whisperModel := flags.String("whisper-model", "", "Whisper model file")
 	whisperLanguage := flags.String("whisper-language", "", "Whisper recognition language")
+	parakeetModelDir := flags.String("parakeet-model-dir", "", "Parakeet TDT model directory")
 	googleProject := flags.String("google-project-id", "", "Google Cloud project ID")
 	googleCredentials := flags.String("google-credentials-file", "", "Google credentials file")
 	awsRegion := flags.String("aws-region", "", "AWS region")
 	oracleRegion := flags.String("oracle-region", "", "Oracle Cloud region")
 	oracleCompartment := flags.String("oracle-compartment-id", "", "Oracle Cloud compartment ID")
 	hotkey := flags.String("hotkey", "", "global toggle hotkey")
+	typewriterName := flags.String("typewriter", "", "text output: active, stdout, or discard")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			cfg := Defaults()
@@ -186,6 +196,9 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	if flagsWasSet(flags, "whisper-language") {
 		cfg.Whisper.Language = *whisperLanguage
 	}
+	if flagsWasSet(flags, "parakeet-model-dir") {
+		cfg.Parakeet.ModelDir = *parakeetModelDir
+	}
 	if flagsWasSet(flags, "google-project-id") {
 		cfg.Cloud.Google.ProjectID = *googleProject
 	}
@@ -204,7 +217,11 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	if flagsWasSet(flags, "hotkey") {
 		cfg.Hotkey = *hotkey
 	}
+	if flagsWasSet(flags, "typewriter") {
+		cfg.Typewriter = *typewriterName
+	}
 	cfg.Provider = strings.ToLower(strings.TrimSpace(cfg.Provider))
+	cfg.Typewriter = strings.ToLower(strings.TrimSpace(cfg.Typewriter))
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
@@ -234,8 +251,10 @@ func applyEnv(cfg *Config, getenv func(string) string) error {
 	set("GOPHERTYPER_LANGUAGE", &cfg.Language)
 	set("GOPHERTYPER_MICROPHONE", &cfg.Microphone)
 	set("GOPHERTYPER_HOTKEY", &cfg.Hotkey)
+	set("GOPHERTYPER_TYPEWRITER", &cfg.Typewriter)
 	set("GOPHERTYPER_WHISPER_MODEL", &cfg.Whisper.ModelPath)
 	set("GOPHERTYPER_WHISPER_LANGUAGE", &cfg.Whisper.Language)
+	set("GOPHERTYPER_PARAKEET_MODEL_DIR", &cfg.Parakeet.ModelDir)
 	set("GOPHERTYPER_GOOGLE_PROJECT_ID", &cfg.Cloud.Google.ProjectID)
 	set("GOPHERTYPER_GOOGLE_CREDENTIALS_FILE", &cfg.Cloud.Google.CredentialsFile)
 	set("GOPHERTYPER_AWS_REGION", &cfg.Cloud.AWS.Region)
@@ -255,9 +274,14 @@ func applyEnv(cfg *Config, getenv func(string) string) error {
 func (c Config) Validate() error {
 	c.Provider = strings.ToLower(strings.TrimSpace(c.Provider))
 	switch c.Provider {
-	case "vosk", "whisper", "google", "aws", "oracle":
+	case "vosk", "whisper", "parakeet", "google", "aws", "oracle":
 	default:
 		return fmt.Errorf("unsupported provider %q", c.Provider)
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Typewriter)) {
+	case "active", "stdout", "discard":
+	default:
+		return fmt.Errorf("unsupported typewriter %q", c.Typewriter)
 	}
 	if c.SampleRate <= 0 {
 		return errors.New("sample_rate must be positive")
@@ -352,12 +376,14 @@ func stripJSONComments(source []byte) ([]byte, error) {
 }
 
 const defaultConfigText = `{
-  // Select the recognizer: vosk, whisper, google, aws, or oracle.
+  // Select the recognizer: vosk, whisper, parakeet, google, aws, or oracle.
   "provider": "vosk",
   // Language used by the selected recognizer.
   "language": "en-US",
   // Leave empty to use the operating system's default microphone.
   "microphone": "",
+  // Where final results are sent: active, stdout, or discard.
+  "typewriter": "active",
   // Audio capture sample rate in hertz.
   "sample_rate": 16000,
   "vosk": {
@@ -369,6 +395,10 @@ const defaultConfigText = `{
     "model_path": "models/ggml-base.en.bin",
     // Whisper language code; use "auto" for automatic detection.
     "language": "en"
+  },
+  "parakeet": {
+    // Directory containing the Parakeet encoder, decoder, joiner, and tokens files.
+    "model_dir": "models/parakeet-tdt-0.6b-v2-int8"
   },
   "cloud": {
     "google": { "project_id": "", "credentials_file": "" },

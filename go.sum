@@ -6,5 +6,13 @@ github.com/gen2brain/malgo v0.11.24 h1:hHcIJVfzWcEDHFdPl5Dl/CUSOjzOleY0zzAV8Kx+i
 github.com/gen2brain/malgo v0.11.24/go.mod h1:f9TtuN7DVrXMiV/yIceMeWpvanyVzJQMlBecJFVMxww=
 github.com/godbus/dbus/v5 v5.1.0 h1:4KLkAxT3aOY8Li4FRJe/KvhoNFFxo0m6fNuFUO8QJUk=
 github.com/godbus/dbus/v5 v5.1.0/go.mod h1:xhWf0FNVPg57R7Z0UbKHbJfkEywrmjJnf7w5xrFpKfA=
+github.com/k2-fsa/sherpa-onnx-go-linux/v2 v2.0.3 h1:yv5TRJNxMjpu+y03ynUpkGGs19PdS2d1Naq0CuqLNJA=
+github.com/k2-fsa/sherpa-onnx-go-linux/v2 v2.0.3/go.mod h1:zfoI5ANNAiKCZFyWC9NfZATijClmbT1UqZ+ycvcMKCY=
+github.com/k2-fsa/sherpa-onnx-go-macos/v2 v2.0.3 h1:5suKY8zH14x7vjX+lR4dKHe+pNXBsbq9dNdPk9AguGI=
+github.com/k2-fsa/sherpa-onnx-go-macos/v2 v2.0.3/go.mod h1:RnFSuUrQNs+AlqEV7WiO0UIBZ1L4Ka2X5QxW8A0wCbY=
+github.com/k2-fsa/sherpa-onnx-go-windows/v2 v2.0.3 h1:UguEAT5+kpFHhzQqahuk+lYrCDdLssCoPQ/NChSTaPw=
+github.com/k2-fsa/sherpa-onnx-go-windows/v2 v2.0.3/go.mod h1:4T8q8/N4uaTxf7acMYaJrafG69HJRdlDRDstAODHz2Q=
+github.com/k2-fsa/sherpa-onnx-go/v2 v2.0.3 h1:/9m/o5bhMoR8Mho5h+Pn/jJ1JJgwlJA2xPwuWOfE4c4=
+github.com/k2-fsa/sherpa-onnx-go/v2 v2.0.3/go.mod h1:OoL9C0RP4TFhPIqNWh1JHfPHwG/grFjlb65ukNb2EpI=
 golang.org/x/sys v0.15.0 h1:h48lPFYpsTvQJZF4EKyI4aLHaev3CxivZmv7yZig9pc=
 golang.org/x/sys v0.15.0/go.mod h1:/VUhepiaJMQUp4+oa/7Zr1D23ma6VTLIYjOOTFZPUcA=

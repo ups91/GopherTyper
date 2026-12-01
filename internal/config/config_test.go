@@ -15,9 +15,11 @@ func TestLoadSourcePrecedence(t *testing.T) {
         // A trailing comment is allowed after values.
         "provider": "whisper",
         "language": "fr",
+        "typewriter": "stdout",
         "sample_rate": 22050,
         "vosk": { "model_path": "models/vosk-custom" },
-        "whisper": { "model_path": "models/custom.bin" }
+        "whisper": { "model_path": "models/custom.bin" },
+        "parakeet": { "model_dir": "models/parakeet-custom" }
     }`)
 	if err := os.WriteFile(path, content, 0600); err != nil {
 		t.Fatal(err)
@@ -30,9 +32,42 @@ func TestLoadSourcePrecedence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Provider != "aws" || cfg.Language != "de" || cfg.SampleRate != 22050 ||
+	if cfg.Provider != "aws" || cfg.Language != "de" || cfg.Typewriter != "stdout" || cfg.SampleRate != 22050 ||
 		cfg.Vosk.ModelPath != "models/vosk-custom" || cfg.Whisper.ModelPath != "models/custom.bin" {
 		t.Fatalf("unexpected merged config: %+v", cfg)
+	}
+	if cfg.Parakeet.ModelDir != "models/parakeet-custom" {
+		t.Fatalf("unexpected Parakeet model directory: %q", cfg.Parakeet.ModelDir)
+	}
+}
+
+func TestTypewriterCanBeOverriddenByEnvironmentAndCLI(t *testing.T) {
+	cfg, err := Load([]string{"-typewriter", "discard"}, func(key string) string {
+		if key == "GOPHERTYPER_TYPEWRITER" {
+			return "stdout"
+		}
+		return ""
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Typewriter != "discard" {
+		t.Fatalf("typewriter = %q, want CLI value discard", cfg.Typewriter)
+	}
+}
+
+func TestParakeetModelDirectoryCanBeOverridden(t *testing.T) {
+	cfg, err := Load([]string{"-provider", "parakeet", "-parakeet-model-dir", "models/from-cli"}, func(key string) string {
+		if key == "GOPHERTYPER_PARAKEET_MODEL_DIR" {
+			return "models/from-env"
+		}
+		return ""
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Provider != "parakeet" || cfg.Parakeet.ModelDir != "models/from-cli" {
+		t.Fatalf("unexpected Parakeet settings: provider=%q model_dir=%q", cfg.Provider, cfg.Parakeet.ModelDir)
 	}
 }
 
@@ -67,6 +102,13 @@ func TestLoadRejectsUnknownProvider(t *testing.T) {
 	_, err := Load([]string{"-provider", "unknown"}, func(string) string { return "" })
 	if err == nil {
 		t.Fatal("expected invalid provider error")
+	}
+}
+
+func TestLoadRejectsUnknownTypewriter(t *testing.T) {
+	_, err := Load([]string{"-typewriter", "unknown"}, func(string) string { return "" })
+	if err == nil {
+		t.Fatal("expected invalid typewriter error")
 	}
 }
 
