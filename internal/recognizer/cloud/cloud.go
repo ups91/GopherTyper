@@ -3,7 +3,7 @@ package cloud
 import (
 	"errors"
 
-	"github.com/ups91/empty-repo/internal/recognizer"
+	"github.com/ups91/GopherTyper/internal/recognizer"
 )
 
 // GoogleConfig содержит SDK-независимые параметры для создания клиента Google Speech.

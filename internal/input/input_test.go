@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/ups91/empty-repo/internal/recognizer"
+	"github.com/ups91/GopherTyper/internal/recognizer"
 )
 
 // TestDispatchesPartialAndFinalCallbacks — проверяет, что обработка событий вызывает

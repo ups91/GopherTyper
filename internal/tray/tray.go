@@ -34,8 +34,8 @@ func (t *Tray) Run() { systray.Run(t.onReady, t.onExit) }
 // onReady инициализирует меню трея и запускает горутину обработки кликов по элементам.
 func (t *Tray) onReady() {
 	systray.SetIcon(iconBytes)
-	systray.SetTitle("VoiceDesk")
-	systray.SetTooltip("VoiceDesk speech dictation")
+	systray.SetTitle("GopherTyper")
+	systray.SetTooltip("GopherTyper speech dictation")
 	toggle := systray.AddMenuItem("Включить / выключить распознавание", "Переключить диктовку")
 	providers := systray.AddMenuItem("Провайдер распознавания", "Выбрать движок")
 	vosk := providers.AddSubMenuItem("Vosk", "Локальный потоковый движок")

@@ -1,4 +1,4 @@
-# VoiceDesk
+# GopherTyper
 
 Windows desktop dictation application written in Go. `make build` includes
 microphone capture, Vosk, Whisper, Windows text injection, and the global
@@ -29,7 +29,7 @@ model files. Positive build tags select which optional components to compile.
   глобальная горячая клавиша на отдельном Win32 message thread.
 - `internal/tray`: системный трей, переключение распознавания/провайдера,
   настройки и выход.
-- `internal/config`: JSONC-конфигурация, переменные `VOICEDESK_*` и флаги командной строки.
+- `internal/config`: JSONC-конфигурация, переменные `GOPHERTYPER_*` и флаги командной строки.
 
 Приоритет конфигурации: значения по умолчанию -> `settings.conf` -> окружение -> CLI.
 Формат `settings.conf` — JSON с комментариями `//` и `/* ... */`; пример находится
@@ -37,7 +37,7 @@ model files. Positive build tags select which optional components to compile.
 рабочем каталоге. Используйте `--config PATH`, чтобы выбрать другой файл,
 `--create-default-config` — чтобы создать шаблон, `--help` — чтобы показать
 параметры, а `--nodaemon` — чтобы сразу запустить диктовку в foreground-режиме без трея.
-Переменные окружения имеют префикс `VOICEDESK_`, например `VOICEDESK_PROVIDER`.
+Переменные окружения имеют префикс `GOPHERTYPER_`, например `GOPHERTYPER_PROVIDER`.
 Обычная команда
 `make build` передаёт все native-теги по умолчанию. Список `BUILD_TAGS` можно
 переопределить, чтобы выбрать только нужные части:
@@ -108,7 +108,7 @@ SDK и компактную английскую модель, собирает 
 `settings.conf` и модели в `dist/`. `BUILD_TAGS` задаёт единственный список
 включённых компонентов. Для запуска откройте
 PowerShell в `dist/` и
-выполните `./voicedesk.exe`. `make SHELL=bash build-windows` собирает переносимый
+выполните `./gophertyper.exe`. `make SHELL=bash build-windows` собирает переносимый
 Windows EXE без микрофона, Vosk, Whisper, hotkey и ввода текста.
 `make SHELL=bash setup-windows` только
 устанавливает зависимости. Модели можно пропустить командой
@@ -130,7 +130,7 @@ GCC поставляется отдельно от проекта; нужен п
 
 ## English
 
-VoiceDesk is a Windows desktop dictation application. `make build` includes
+GopherTyper is a Windows desktop dictation application. `make build` includes
 native audio capture, Vosk, Whisper, Windows text injection, and the global
 hotkey by default. `BUILD_TAGS=malgo,vosk` selects only audio capture and Vosk;
 to build everything except Whisper, select
@@ -155,7 +155,7 @@ see [settings.example.conf](settings.example.conf). The default file is read fro
 the current working directory. Use `--config PATH` to select another file,
 `--create-default-config` to write a documented template, `--help` to list options,
 and `--nodaemon` to start dictation immediately in foreground mode without the tray.
-Environment variables use the `VOICEDESK_` prefix, for example `VOICEDESK_PROVIDER`.
+Environment variables use the `GOPHERTYPER_` prefix, for example `GOPHERTYPER_PROVIDER`.
 Run
 `make test` for portable tests. Docker builds and tests core code only; it
 cannot host the interactive tray, access the host microphone, or inject text

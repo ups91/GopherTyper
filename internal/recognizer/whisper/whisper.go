@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/ups91/empty-repo/internal/recognizer"
+	"github.com/ups91/GopherTyper/internal/recognizer"
 )
 
 // Config задаёт модель, язык и размер сегмента PCM.

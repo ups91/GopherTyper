@@ -4,7 +4,7 @@ package vosk
 
 import (
 	"context"
-	"github.com/ups91/empty-repo/internal/recognizer"
+	"github.com/ups91/GopherTyper/internal/recognizer"
 )
 
 // Config сохраняет тот же формат настроек, что и нативная сборка Vosk.

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/ups91/empty-repo/internal/recognizer"
+	"github.com/ups91/GopherTyper/internal/recognizer"
 )
 
 // TextTyper — интерфейс вводит произнесённый текст в целевую систему.

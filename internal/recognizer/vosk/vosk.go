@@ -11,7 +11,7 @@ import (
 	"sync"
 
 	voskapi "github.com/alphacep/vosk-api/go"
-	"github.com/ups91/empty-repo/internal/recognizer"
+	"github.com/ups91/GopherTyper/internal/recognizer"
 )
 
 // Config задаёт каталог модели Vosk и частоту PCM, передаваемую распознавателю.

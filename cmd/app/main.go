@@ -10,14 +10,14 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/ups91/empty-repo/internal/audio"
-	"github.com/ups91/empty-repo/internal/config"
-	"github.com/ups91/empty-repo/internal/input"
-	"github.com/ups91/empty-repo/internal/recognizer"
-	"github.com/ups91/empty-repo/internal/recognizer/cloud"
-	"github.com/ups91/empty-repo/internal/recognizer/vosk"
-	"github.com/ups91/empty-repo/internal/recognizer/whisper"
-	"github.com/ups91/empty-repo/internal/tray"
+	"github.com/ups91/GopherTyper/internal/audio"
+	"github.com/ups91/GopherTyper/internal/config"
+	"github.com/ups91/GopherTyper/internal/input"
+	"github.com/ups91/GopherTyper/internal/recognizer"
+	"github.com/ups91/GopherTyper/internal/recognizer/cloud"
+	"github.com/ups91/GopherTyper/internal/recognizer/vosk"
+	"github.com/ups91/GopherTyper/internal/recognizer/whisper"
+	"github.com/ups91/GopherTyper/internal/tray"
 )
 
 type application struct {
@@ -113,7 +113,7 @@ func newApplication(parent context.Context, cfg config.Config) *application {
 	a := &application{cfg: cfg, ctx: parent}
 	a.manager = recognizer.NewManager(map[string]recognizer.Factory{
 		"vosk": func() (recognizer.SpeechRecognizer, error) {
-			return vosk.New(vosk.Config{ModelPath: cfg.ModelPath, SampleRate: 16000})
+			return vosk.New(vosk.Config{ModelPath: cfg.Vosk.ModelPath, SampleRate: 16000})
 		},
 		"whisper": func() (recognizer.SpeechRecognizer, error) {
 			language := cfg.Whisper.Language

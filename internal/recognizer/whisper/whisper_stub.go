@@ -5,7 +5,7 @@ package whisper
 import (
 	"fmt"
 
-	"github.com/ups91/empty-repo/internal/recognizer"
+	"github.com/ups91/GopherTyper/internal/recognizer"
 )
 
 func newModel(Config) (model, error) {

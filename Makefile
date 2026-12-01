@@ -1,5 +1,5 @@
 # Set the application name used in generated binaries.
-APP := voicedesk
+APP := gophertyper
 # Set the Vosk language models downloaded by download-models; override for CI jobs.
 MODEL_LANGUAGES ?= en-US ru-RU uk-UA es-ES
 # Native components included in the default full build; override to select components.

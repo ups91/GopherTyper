@@ -16,21 +16,49 @@ func TestLoadSourcePrecedence(t *testing.T) {
         "provider": "whisper",
         "language": "fr",
         "sample_rate": 22050,
+        "vosk": { "model_path": "models/vosk-custom" },
         "whisper": { "model_path": "models/custom.bin" }
     }`)
 	if err := os.WriteFile(path, content, 0600); err != nil {
 		t.Fatal(err)
 	}
 	env := map[string]string{
-		"VOICEDESK_PROVIDER": "vosk",
-		"VOICEDESK_LANGUAGE": "de",
+		"GOPHERTYPER_PROVIDER": "vosk",
+		"GOPHERTYPER_LANGUAGE": "de",
 	}
 	cfg, err := Load([]string{"-config", path, "-provider", "aws"}, func(k string) string { return env[k] })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Provider != "aws" || cfg.Language != "de" || cfg.SampleRate != 22050 || cfg.Whisper.ModelPath != "models/custom.bin" {
+	if cfg.Provider != "aws" || cfg.Language != "de" || cfg.SampleRate != 22050 ||
+		cfg.Vosk.ModelPath != "models/vosk-custom" || cfg.Whisper.ModelPath != "models/custom.bin" {
 		t.Fatalf("unexpected merged config: %+v", cfg)
+	}
+}
+
+func TestVoskModelPathCanBeOverridden(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "environment", want: "models/from-env"},
+		{name: "command line takes precedence", args: []string{"-model", "models/from-cli"}, want: "models/from-cli"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cfg, err := Load(test.args, func(key string) string {
+				if key == "GOPHERTYPER_MODEL_PATH" {
+					return "models/from-env"
+				}
+				return ""
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Vosk.ModelPath != test.want {
+				t.Fatalf("expected Vosk model path %q, got %q", test.want, cfg.Vosk.ModelPath)
+			}
+		})
 	}
 }
 
@@ -43,10 +71,10 @@ func TestLoadRejectsUnknownProvider(t *testing.T) {
 }
 
 // TestLoadRejectsInvalidSampleRateEnvironment проверяет, что некорректное значение
-// VOICEDESK_SAMPLE_RATE в окружении приводит к ошибке.
+// GOPHERTYPER_SAMPLE_RATE в окружении приводит к ошибке.
 func TestLoadRejectsInvalidSampleRateEnvironment(t *testing.T) {
 	_, err := Load(nil, func(key string) string {
-		if key == "VOICEDESK_SAMPLE_RATE" {
+		if key == "GOPHERTYPER_SAMPLE_RATE" {
 			return "sixteen-k"
 		}
 		return ""

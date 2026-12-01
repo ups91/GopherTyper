@@ -1,4 +1,4 @@
-module github.com/ups91/empty-repo
+module github.com/ups91/GopherTyper
 
 go 1.22
 

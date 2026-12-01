@@ -17,16 +17,15 @@ const DefaultFileName = "settings.conf"
 // Config contains the application's persisted settings and command-line actions.
 // Settings are merged in this order: defaults, file, environment, then CLI flags.
 type Config struct {
-	Provider            string        `json:"provider"` 	// Provider выбирает движок распознавания: vosk, whisper, google, aws или oracle.
+	Provider string `json:"provider"` // Provider выбирает движок распознавания: vosk, whisper, google, aws или oracle.
 
-	ModelPath           string        `json:"model_path"`	// ModelPath задаёт каталог локальной модели (Vosk/Whisper).
+	Language string `json:"language"` // Language задаёт основной язык распознавания в формате, который понимает выбранный движок.
 
-	Language            string        `json:"language"`	// Language задаёт основной язык распознавания в формате, который понимает выбранный движок.
+	Microphone string `json:"microphone"` // Microphone содержит имя устройства захвата; пустое значение означает устройство по умолчанию.
 
-	Microphone          string        `json:"microphone"` 	// Microphone содержит имя устройства захвата; пустое значение означает устройство по умолчанию.
+	SampleRate int `json:"sample_rate"` // SampleRate задаёт частоту захвата звука в герцах.
 
-	SampleRate          int           `json:"sample_rate"` 	// SampleRate задаёт частоту захвата звука в герцах.
-
+	Vosk                VoskConfig    `json:"vosk"`
 	Whisper             WhisperConfig `json:"whisper"`
 	Cloud               CloudConfig   `json:"cloud"`
 	Hotkey              string        `json:"hotkey"`
@@ -34,6 +33,11 @@ type Config struct {
 	Help                bool          `json:"-"`
 	CreateDefaultConfig bool          `json:"-"`
 	NoDaemon            bool          `json:"-"`
+}
+
+// VoskConfig contains the Vosk model directory.
+type VoskConfig struct {
+	ModelPath string `json:"model_path"`
 }
 
 // WhisperConfig contains the whisper.cpp model path and recognition language.
@@ -75,12 +79,12 @@ func Defaults() Config {
 }
 
 // Load parses command-line options and merges the selected settings file,
-// VOICEDESK_* environment variables, and explicitly supplied CLI flags.
+// GOPHERTYPER_* environment variables, and explicitly supplied CLI flags.
 func Load(args []string, getenv func(string) string) (Config, error) {
 	if getenv == nil {
 		getenv = os.Getenv
 	}
-	flags := flag.NewFlagSet("voicedesk", flag.ContinueOnError)
+	flags := flag.NewFlagSet("gophertyper", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	flags.Usage = func() { writeUsage(os.Stderr, flags) }
 	configPath := flags.String("config", "", "path to the commented JSON configuration file")
@@ -121,7 +125,7 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 		writeUsage(os.Stdout, flags)
 		return cfg, nil
 	}
-	envConfigPath := strings.TrimSpace(getenv("VOICEDESK_CONFIG"))
+	envConfigPath := strings.TrimSpace(getenv("GOPHERTYPER_CONFIG"))
 	cfg.ConfigFile = envConfigPath
 	if cfg.ConfigFile == "" {
 		cfg.ConfigFile = DefaultFileName
@@ -157,7 +161,7 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	// The selected CLI path identifies the file source and cannot be replaced by file contents.
 	if flagsWasSet(flags, "config") {
 		cfg.ConfigFile = *configPath
-	} else if envPath := strings.TrimSpace(getenv("VOICEDESK_CONFIG")); envPath != "" {
+	} else if envPath := strings.TrimSpace(getenv("GOPHERTYPER_CONFIG")); envPath != "" {
 		cfg.ConfigFile = envPath
 	}
 
@@ -165,7 +169,7 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 		cfg.Provider = *provider
 	}
 	if flagsWasSet(flags, "model") {
-		cfg.ModelPath = *model
+		cfg.Vosk.ModelPath = *model
 	}
 	if flagsWasSet(flags, "language") {
 		cfg.Language, cfg.Whisper.Language = *language, *language
@@ -218,29 +222,29 @@ func flagsWasSet(flags *flag.FlagSet, name string) bool {
 	return wasSet
 }
 
-// applyEnv applies non-empty VOICEDESK_* values over the settings-file values.
+// applyEnv applies non-empty GOPHERTYPER_* values over the settings-file values.
 func applyEnv(cfg *Config, getenv func(string) string) error {
 	set := func(key string, dst *string) {
 		if value := getenv(key); value != "" {
 			*dst = value
 		}
 	}
-	set("VOICEDESK_PROVIDER", &cfg.Provider)
-	set("VOICEDESK_MODEL_PATH", &cfg.ModelPath)
-	set("VOICEDESK_LANGUAGE", &cfg.Language)
-	set("VOICEDESK_MICROPHONE", &cfg.Microphone)
-	set("VOICEDESK_HOTKEY", &cfg.Hotkey)
-	set("VOICEDESK_WHISPER_MODEL", &cfg.Whisper.ModelPath)
-	set("VOICEDESK_WHISPER_LANGUAGE", &cfg.Whisper.Language)
-	set("VOICEDESK_GOOGLE_PROJECT_ID", &cfg.Cloud.Google.ProjectID)
-	set("VOICEDESK_GOOGLE_CREDENTIALS_FILE", &cfg.Cloud.Google.CredentialsFile)
-	set("VOICEDESK_AWS_REGION", &cfg.Cloud.AWS.Region)
-	set("VOICEDESK_ORACLE_REGION", &cfg.Cloud.Oracle.Region)
-	set("VOICEDESK_ORACLE_COMPARTMENT_ID", &cfg.Cloud.Oracle.CompartmentID)
-	if value := getenv("VOICEDESK_SAMPLE_RATE"); value != "" {
+	set("GOPHERTYPER_PROVIDER", &cfg.Provider)
+	set("GOPHERTYPER_MODEL_PATH", &cfg.Vosk.ModelPath)
+	set("GOPHERTYPER_LANGUAGE", &cfg.Language)
+	set("GOPHERTYPER_MICROPHONE", &cfg.Microphone)
+	set("GOPHERTYPER_HOTKEY", &cfg.Hotkey)
+	set("GOPHERTYPER_WHISPER_MODEL", &cfg.Whisper.ModelPath)
+	set("GOPHERTYPER_WHISPER_LANGUAGE", &cfg.Whisper.Language)
+	set("GOPHERTYPER_GOOGLE_PROJECT_ID", &cfg.Cloud.Google.ProjectID)
+	set("GOPHERTYPER_GOOGLE_CREDENTIALS_FILE", &cfg.Cloud.Google.CredentialsFile)
+	set("GOPHERTYPER_AWS_REGION", &cfg.Cloud.AWS.Region)
+	set("GOPHERTYPER_ORACLE_REGION", &cfg.Cloud.Oracle.Region)
+	set("GOPHERTYPER_ORACLE_COMPARTMENT_ID", &cfg.Cloud.Oracle.CompartmentID)
+	if value := getenv("GOPHERTYPER_SAMPLE_RATE"); value != "" {
 		rate, err := strconv.Atoi(value)
 		if err != nil {
-			return fmt.Errorf("parse VOICEDESK_SAMPLE_RATE: %w", err)
+			return fmt.Errorf("parse GOPHERTYPER_SAMPLE_RATE: %w", err)
 		}
 		cfg.SampleRate = rate
 	}
@@ -286,9 +290,9 @@ func WriteDefault(path string) error {
 
 // writeUsage prints the supported command-line options and their descriptions.
 func writeUsage(out io.Writer, flags *flag.FlagSet) {
-	fmt.Fprintln(out, "VoiceDesk - speech-to-text dictation")
-	fmt.Fprintln(out, "Usage: voicedesk [options]")
-	fmt.Fprintln(out, "Configuration precedence: defaults < settings file < VOICEDESK_* environment < CLI options")
+	fmt.Fprintln(out, "GopherTyper - speech-to-text dictation")
+	fmt.Fprintln(out, "Usage: gophertyper [options]")
+	fmt.Fprintln(out, "Configuration precedence: defaults < settings file < GOPHERTYPER_* environment < CLI options")
 	flags.SetOutput(out)
 	flags.PrintDefaults()
 }
@@ -350,14 +354,16 @@ func stripJSONComments(source []byte) ([]byte, error) {
 const defaultConfigText = `{
   // Select the recognizer: vosk, whisper, google, aws, or oracle.
   "provider": "vosk",
-  // Path to the Vosk model directory, relative to the application working directory.
-  "model_path": "models/vosk-model-small-en-us-0.15",
   // Language used by the selected recognizer.
   "language": "en-US",
   // Leave empty to use the operating system's default microphone.
   "microphone": "",
   // Audio capture sample rate in hertz.
   "sample_rate": 16000,
+  "vosk": {
+    // Path to the Vosk model directory.
+    "model_path": "models/vosk-model-small-en-us-0.15"
+  },
   "whisper": {
     // Path to a whisper.cpp GGML model file.
     "model_path": "models/ggml-base.en.bin",
